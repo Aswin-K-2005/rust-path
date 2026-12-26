@@ -16,6 +16,7 @@ struct Config {
     recursive: bool,
 }
 
+#[derive(Debug)]
 enum RgrepError {
     Io(io::Error),
 }
@@ -55,7 +56,6 @@ fn highlight(line: &str, pattern: &str, ignore_case: bool) -> String {
         None => line.to_string(),
     }
 }
-
 fn grep_file(config: &Config, path: &Path) -> Result<(), RgrepError> {
     if path.is_dir() {
         let entries = fs::read_dir(path)?;
@@ -178,4 +178,41 @@ fn search<'a>(pattern: &str, contents: &'a str, ignore_case: bool, invert: bool)
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_search() {
+        let result = search("rust", "Rust is fast.\nI love rust\nthe end", false, false);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].line_no, 2);
+    }
+
+    #[test]
+    fn case_sensitive_by_default() {
+        let result = search("rust", "Rust is fast", false, false);
+        assert!(result.is_empty());
+    }
+    #[test]
+    fn ignore_case_matches() {
+        let result = search("rust", "Rust is fast", true, false);
+        assert_eq!(result.len(), 1);
+    }
+
+    #[test]
+    fn invert_gives_other_lines() {
+        let text = "Rust is fast.\nI love rust\nthe end"; // line 2 is the only one with "rust"
+        let result = search("rust", text, false, true);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].line_no, 1); // which real line numbers come back?
+        assert_eq!(result[1].line_no, 3);
+    }
+    #[test]
+    fn no_match_is_empty() {
+        let result = search("pyhton", "Rust is fast.", false, false);
+        assert!(result.is_empty());
+    }
 }
